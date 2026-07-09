@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Present Value Ledger — Inflation Deflator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0E2A22;
+    --bg-2: #123A2E;
+    --card: #F3EFE3;
+    --card-2: #EAE3D0;
+    --ink: #1B1F1D;
+    --ink-soft: #3E3A31;
+    --accent: #B08D2B;
+    --accent-2: #5C7A6E;
+    --muted: #837C6D;
+    --rule: #D8D0BC;
+    --error: #8C4A3A;
+    --radius: 3px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(ellipse at top, var(--bg-2) 0%, var(--bg) 60%);
+    color: var(--ink);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 48px 20px 80px;
+  }
+
+  .sheet {
+    width: 100%;
+    max-width: 560px;
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.08);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .sheet::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 6px;
+    background: linear-gradient(90deg, var(--accent-2), var(--accent) 50%, var(--accent-2));
+  }
+
+  .header {
+    padding: 40px 40px 28px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent-2);
+    margin: 0 0 10px;
+    font-weight: 500;
+  }
+
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 30px;
+    line-height: 1.15;
+    margin: 0 0 10px;
+    color: var(--ink);
+  }
+
+  h1 em {
+    font-style: italic;
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  .sub {
+    font-size: 14px;
+    color: var(--ink-soft);
+    line-height: 1.5;
+    margin: 0;
+    max-width: 440px;
+  }
+
+  .body {
+    padding: 32px 40px 40px;
+  }
+
+  .field {
+    margin-bottom: 22px;
+  }
+
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 8px;
+  }
+
+  select, input[type="number"], input[type="date"] {
+    width: 100%;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: #FFFDF8;
+    color: var(--ink);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  input[type="date"] {
+    cursor: pointer;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.35) sepia(1) saturate(3) hue-rotate(10deg);
+    cursor: pointer;
+  }
+
+  select { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235C7A6E' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+
+  select:focus, input:focus {
+    outline: none;
+    border-color: var(--accent-2);
+    box-shadow: 0 0 0 3px rgba(92,122,110,0.18);
+  }
+
+  .row {
+    display: flex;
+    gap: 16px;
+  }
+  .row .field { flex: 1; }
+
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+
+  .warn {
+    font-size: 12px;
+    color: var(--error);
+    margin-top: 6px;
+    line-height: 1.4;
+    display: none;
+  }
+
+  .result {
+    margin-top: 8px;
+    padding: 24px;
+    background: linear-gradient(160deg, var(--bg-2), var(--bg));
+    border-radius: var(--radius);
+    color: var(--card);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .result .label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    opacity: 0.9;
+  }
+
+  .result .value {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 40px;
+    letter-spacing: -0.01em;
+  }
+
+  .result .value small {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    font-weight: 400;
+    opacity: 0.65;
+    margin-left: 8px;
+  }
+
+  .result .note {
+    font-size: 12.5px;
+    color: rgba(243,239,227,0.72);
+    margin-top: 4px;
+  }
+
+  .tape-toggle {
+    margin-top: 22px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--accent-2);
+  }
+
+  .tape-toggle .arrow {
+    transition: transform 0.2s ease;
+    display: inline-block;
+  }
+  .tape-toggle.open .arrow { transform: rotate(90deg); }
+
+  .tape {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+  }
+  .tape.open { max-height: 600px; }
+
+  .tape-inner {
+    margin-top: 14px;
+    border-top: 1px dashed var(--rule);
+    padding-top: 14px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+
+  .tape-mode {
+    display: flex;
+    gap: 6px;
+    margin-top: 14px;
+  }
+  .mode-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 6px 14px;
+    border: 1px solid var(--rule);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .mode-btn:hover { border-color: var(--accent-2); color: var(--accent-2); }
+  .mode-btn.active {
+    background: var(--accent-2);
+    border-color: var(--accent-2);
+    color: var(--card);
+  }
+
+  .tape-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    padding: 5px 0;
+    color: var(--ink-soft);
+    border-bottom: 1px dotted var(--rule);
+    opacity: 0;
+    transform: translateY(4px);
+    animation: rowIn 0.28s ease forwards;
+  }
+  .tape-row:last-child { border-bottom: none; font-weight: 600; color: var(--ink); }
+
+  @keyframes rowIn { to { opacity: 1; transform: translateY(0); } }
+
+  .tape-row .yr { color: var(--accent-2); font-weight: 600; }
+  .tape-row .rt { color: var(--muted); }
+
+  .footnote {
+    margin-top: 28px;
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.6;
+    border-top: 1px solid var(--rule);
+    padding-top: 16px;
+  }
+
+  @media (max-width: 480px) {
+    .header, .body { padding-left: 24px; padding-right: 24px; }
+    h1 { font-size: 25px; }
+    .row { flex-direction: column; gap: 22px; }
+    .result .value { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+  <div class="header">
+    <p class="eyebrow">Present Value Ledger</p>
+    <h1>What's it worth <em>today</em>?</h1>
+    <p class="sub">Pick a country, the date of implied Lease-up date, and the ERV psm/psft.</p>
+  </div>
+
+  <div class="body">
+    <div class="field">
+      <label for="country">Country</label>
+      <select id="country"></select>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="date">Implied Lease-up Date</label>
+        <input type="date" id="date" />
+        <div class="warn" id="yearWarn">Date can't be earlier than 30 September 2026.</div>
+      </div>
+      <div class="field">
+        <label for="amount" id="amountLabel">ERV Amount (LCY)</label>
+        <input type="number" id="amount" step="1" min="0" />
+      </div>
+    </div>
+
+    <div class="result">
+      <span class="label" id="resultYearLabel">ERV in September 2026</span>
+      <div class="value"><span id="resultValue">0</span><small id="resultDelta"></small></div>
+      <div class="note" id="resultNote"></div>
+    </div>
+
+    <div class="tape-toggle" id="tapeToggle">
+      <span class="arrow">▶</span>
+      <span id="tapeToggleLabel">Show year-by-year compounding</span>
+    </div>
+    <div class="tape" id="tape">
+      <div class="tape-mode" id="tapeMode">
+        <button type="button" class="mode-btn active" data-mode="yearly">Yearly</button>
+        <button type="button" class="mode-btn" data-mode="monthly">Monthly</button>
+      </div>
+      <div class="tape-inner" id="tapeInner"></div>
+    </div>
+
+    <p class="footnote" id="footnote"></p>
+  </div>
+</div>
+
+<script>
+  const COUNTRIES = [
+    "United Kingdom", "Germany", "Netherlands", "France", "Sweden",
+    "Denmark", "Finland", "Italy", "Ireland", "Spain"
+  ];
+
+  const CURRENCY_BY_COUNTRY = {
+    "United Kingdom": "GBP",
+    "Germany": "EUR",
+    "Netherlands": "EUR",
+    "France": "EUR",
+    "Sweden": "SEK",
+    "Denmark": "DKK",
+    "Finland": "EUR",
+    "Italy": "EUR",
+    "Ireland": "EUR",
+    "Spain": "EUR"
+  };
+
+  // Explicit annual rates, 2026–2038. Same schedule applied to every
+  // country for now — swap in a per-country table here if/when rates diverge.
+  const RATE_SCHEDULE = {
+    2026: 0.03, 2027: 0.03, 2028: 0.03, 2029: 0.03, 2030: 0.03,
+    2031: 0.03, 2032: 0.03, 2033: 0.03, 2034: 0.03, 2035: 0.03,
+    2036: 0.03, 2037: 0.03, 2038: 0.03
+  };
+  const LAST_EXPLICIT_YEAR = 2038;
+  const FALLBACK_RATE = RATE_SCHEDULE[LAST_EXPLICIT_YEAR]; // used for any year beyond 2038
+  const EARLIEST_YEAR = 2026;
+
+  const RATES = {};
+  COUNTRIES.forEach(c => RATES[c] = RATE_SCHEDULE);
+
+  function getRate(country, year) {
+    const table = RATES[country];
+    if (table[year] !== undefined) return table[year];
+    if (year > LAST_EXPLICIT_YEAR) return FALLBACK_RATE;
+    return null; // year < EARLIEST_YEAR, no data
+  }
+
+  const TODAY = { year: 2026, month: 9, day: 30 }; // fixed anchor: 30 September 2026
+  const TODAY_ISO = '2026-09-30';
+
+  function currentYear() {
+    return TODAY.year;
+  }
+
+  const els = {
+    country: document.getElementById('country'),
+    date: document.getElementById('date'),
+    amount: document.getElementById('amount'),
+    amountLabel: document.getElementById('amountLabel'),
+    yearWarn: document.getElementById('yearWarn'),
+    resultYearLabel: document.getElementById('resultYearLabel'),
+    resultValue: document.getElementById('resultValue'),
+    resultDelta: document.getElementById('resultDelta'),
+    resultNote: document.getElementById('resultNote'),
+    tapeToggle: document.getElementById('tapeToggle'),
+    tapeToggleLabel: document.getElementById('tapeToggleLabel'),
+    tape: document.getElementById('tape'),
+    tapeInner: document.getElementById('tapeInner'),
+    footnote: document.getElementById('footnote'),
+  };
+
+  COUNTRIES.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    opt.textContent = c;
+    els.country.appendChild(opt);
+  });
+
+  const CY = currentYear();
+  els.date.min = TODAY_ISO;
+  const defaultDate = new Date(TODAY_ISO);
+  defaultDate.setFullYear(defaultDate.getFullYear() + 4);
+  els.date.value = defaultDate.toISOString().slice(0, 10);
+  els.amount.value = 10000;
+
+  const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  let tapeMode = 'yearly';
+
+  // Parse a yyyy-mm-dd string without going through Date() timezone conversion
+  function parseDateParts(s) {
+    const [y, m, d] = s.split('-').map(Number);
+    return { year: y, month: m, day: d };
+  }
+  function yearFromDateString(s) {
+    if (!s) return NaN;
+    return parseInt(s.split('-')[0], 10);
+  }
+
+  function fmtMoney(n, country) {
+    const code = CURRENCY_BY_COUNTRY[country] || 'LCY';
+    return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + code;
+  }
+  function fmtPct(r) {
+    return (r * 100).toFixed(1) + '%';
+  }
+  function fmtPctFine(r) {
+    return (r * 100).toFixed(4) + '%';
+  }
+  function monthlyRateFromAnnual(annual) {
+    return Math.pow(1 + annual, 1 / 12) - 1;
+  }
+
+  const ANCHOR = { year: TODAY.year, month: TODAY.month, day: TODAY.day };
+
+  // Build one entry per elapsed month between the anchor (30 Sep 2026) and
+  // the target date, converting each calendar year's annual rate into an
+  // equivalent monthly rate for that month.
+  function buildMonthlySteps(country, target) {
+    const totalMonths = (target.year - ANCHOR.year) * 12 + (target.month - ANCHOR.month);
+    const steps = [];
+    let cumFactor = 1;
+    for (let i = 1; i <= totalMonths; i++) {
+      const idx = ANCHOR.month + i; // 1-based, can exceed 12
+      const stepYear = ANCHOR.year + Math.floor((idx - 1) / 12);
+      const stepMonth = ((idx - 1) % 12) + 1;
+      const annualRate = getRate(country, stepYear);
+      const monthlyRate = monthlyRateFromAnnual(annualRate);
+      cumFactor *= (1 + monthlyRate);
+      steps.push({ year: stepYear, month: stepMonth, annualRate, monthlyRate, cumFactor });
+    }
+    return { totalMonths, steps, finalFactor: cumFactor };
+  }
+
+  function render() {
+    const country = els.country.value;
+    const target = parseDateParts(els.date.value || TODAY_ISO);
+    const amount = parseFloat(els.amount.value) || 0;
+
+    els.resultYearLabel.textContent = `ERV in September 2026`;
+    els.amountLabel.textContent = `ERV Amount (${CURRENCY_BY_COUNTRY[country] || 'LCY'})`;
+
+    if (!els.date.value || els.date.value < TODAY_ISO) {
+      els.yearWarn.style.display = 'block';
+      els.resultValue.textContent = '—';
+      els.resultDelta.textContent = '';
+      els.resultNote.textContent = `Pick a date on or after 30 September 2026.`;
+      els.tapeInner.innerHTML = '';
+      return;
+    }
+    els.yearWarn.style.display = 'none';
+
+    const { totalMonths, steps, finalFactor } = buildMonthlySteps(country, target);
+    const deflated = totalMonths === 0 ? amount : amount / finalFactor;
+    const elapsedYears = totalMonths / 12;
+
+    els.resultValue.textContent = fmtMoney(deflated, country);
+    const diff = deflated - amount;
+    if (totalMonths === 0) {
+      els.resultDelta.textContent = '';
+    } else {
+      const sign = diff >= 0 ? '+' : '−';
+      els.resultDelta.textContent = `${sign}${fmtMoney(Math.abs(diff), country)} vs input ERV`;
+    }
+
+    if (totalMonths === 0) {
+      els.resultNote.textContent = `No adjustment needed — already September 2026 terms.`;
+    } else {
+      els.resultNote.textContent = `${fmtMoney(amount, country)} ERV at the ${MONTH_NAMES[target.month-1]} ${target.year} lease-up date is worth this much in September 2026 terms, after ${elapsedYears.toFixed(1)} year(s) of assumed inflation in ${country}.`;
+    }
+
+    renderTape(amount, steps, totalMonths, country);
+
+    els.footnote.textContent = `Assumes ${fmtPct(RATE_SCHEDULE[EARLIEST_YEAR])} p.a. for every listed country, ${EARLIEST_YEAR}–${LAST_EXPLICIT_YEAR}, and ${fmtPct(FALLBACK_RATE)} p.a. for any year beyond ${LAST_EXPLICIT_YEAR}. Each year's rate is converted to an equivalent monthly rate for the monthly drilldown. "Today" is fixed at 30 September ${TODAY.year} for this exercise. Figures are illustrative, not official statistics.`;
+  }
+
+  function renderTape(amount, steps, totalMonths, country) {
+    els.tapeInner.innerHTML = '';
+
+    if (totalMonths === 0) {
+      els.tapeInner.innerHTML = '<div class="tape-row">No compounding needed.</div>';
+      return;
+    }
+
+    let rows = [];
+    if (tapeMode === 'monthly') {
+      let prevCum = 1;
+      steps.forEach(s => {
+        rows.push({
+          label: `${MONTH_NAMES[s.month - 1]} ${s.year}`,
+          rate: s.monthlyRate,
+          value: amount / s.cumFactor
+        });
+        prevCum = s.cumFactor;
+      });
+    } else {
+      // Yearly: one row per full 12-month block reached, plus a final
+      // partial row if the target date doesn't land on a clean anniversary.
+      let prevCum = 1;
+      for (let i = 12; i <= totalMonths; i += 12) {
+        const s = steps[i - 1];
+        rows.push({
+          label: `${MONTH_NAMES[s.month - 1]} ${s.year}`,
+          rate: s.cumFactor / prevCum - 1,
+          value: amount / s.cumFactor
+        });
+        prevCum = s.cumFactor;
+      }
+      if (totalMonths % 12 !== 0) {
+        const s = steps[totalMonths - 1];
+        rows.push({
+          label: `${MONTH_NAMES[s.month - 1]} ${s.year} (partial)`,
+          rate: s.cumFactor / prevCum - 1,
+          value: amount / s.cumFactor
+        });
+      }
+    }
+
+    rows.forEach((row, i) => {
+      const div = document.createElement('div');
+      div.className = 'tape-row';
+      div.style.animationDelay = (i * 0.03) + 's';
+      const rateStr = tapeMode === 'monthly' ? fmtPctFine(row.rate) : fmtPct(row.rate);
+      div.innerHTML = `<span><span class="yr">${row.label}</span> <span class="rt">×${(1+row.rate).toFixed(5)} (${rateStr})</span></span><span>${fmtMoney(row.value, country)}</span>`;
+      els.tapeInner.appendChild(div);
+    });
+  }
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      tapeMode = btn.dataset.mode;
+      render();
+    });
+  });
+
+  els.tapeToggle.addEventListener('click', () => {
+    els.tape.classList.toggle('open');
+    els.tapeToggle.classList.toggle('open');
+    els.tapeToggleLabel.textContent = els.tape.classList.contains('open')
+      ? 'Hide year-by-year compounding'
+      : 'Show year-by-year compounding';
+  });
+
+  [els.country, els.date, els.amount].forEach(el => el.addEventListener('input', render));
+
+  render();
+</script>
+
+</body>
+</html>
